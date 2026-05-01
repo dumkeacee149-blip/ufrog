@@ -7,7 +7,7 @@ import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {BalanceDelta, BalanceDeltaLibrary} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
-import "../pokpegs/IPokpeg.sol";
+import "../ufrogs/IUfrog.sol";
 import "../svg_generation/SvgGenerator.sol";
 import "../library/IRandomSeedProvider.sol";
 import "../token/IStartableToken.sol";
@@ -15,10 +15,10 @@ import "../token/IStartableToken.sol";
 /// @notice Hook behavior:
 /// - Calls `start` on the configured token when the first liquidity is added for that token pool.
 /// - Updates its `randomSeed` on swaps that buy or sell that token.
-contract PokpegHook is BaseHook, SvgGenerator, IRandomSeedProvider {
+contract UfrogHook is BaseHook, SvgGenerator, IRandomSeedProvider {
     using BalanceDeltaLibrary for BalanceDelta;
 
-    IPokpeg public pokpegs;
+    IUfrog public ufrogs;
     IStartableToken public token;
     uint256 _randomSeed;
     uint256 _randomCount;
@@ -30,8 +30,8 @@ contract PokpegHook is BaseHook, SvgGenerator, IRandomSeedProvider {
         _randomSeed = block.timestamp;
     }
 
-    function setPokpegsAddress(address pokpegsAddress) external onlyOwner {
-        pokpegs = IPokpeg(pokpegsAddress);
+    function setUfrogsAddress(address ufrogsAddress) external onlyOwner {
+        ufrogs = IUfrog(ufrogsAddress);
     }
 
     function setToken(address tokenAddress) external onlyOwner {

@@ -1,49 +1,49 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import "./IPokpeg.sol";
-import "../svg_generation/PokpegMetadata.sol";
+import "./IUfrog.sol";
+import "../svg_generation/UfrogMetadata.sol";
 import "../svg_generation/IImageParams.sol";
 import "../library/RandomLib.sol";
 import "../library/IRandomSeedProvider.sol";
 
-/// @dev Allows creating and storing Pokpegs by owner address.
-/// @notice Pokpeg is a set of data that defines the token appearance.
-/// @notice To save storage, Pokpeg is stored as an encoded uint256 (non-zero).
-/// @notice A list of Pokpeg holders is maintained.
-/// Each Pokpeg has a unique non-zero ID.
-/// By ID you can get the encoded Pokpeg and decode it into PokpegMetadata.
-contract Pokpeg is IPokpeg {
+/// @dev Allows creating and storing Ufrogs by owner address.
+/// @notice Ufrog is a set of data that defines the token appearance.
+/// @notice To save storage, Ufrog is stored as an encoded uint256 (non-zero).
+/// @notice A list of Ufrog holders is maintained.
+/// Each Ufrog has a unique non-zero ID.
+/// By ID you can get the encoded Ufrog and decode it into UfrogMetadata.
+contract Ufrog is IUfrog {
     using RandomLibrary for Random;
 
-    // all Pokpegs
-    mapping(uint pokpegId => uint256 seed) _pokpegs; // encoded Pokpegs by ID
+    // all Ufrogs
+    mapping(uint ufrogId => uint256 seed) _ufrogs; // encoded Ufrogs by ID
 
-    // Pokpegs for each owner
-    mapping(address owner => uint) _counts; // Pokpeg count per owner
-    mapping(address owner => mapping(uint index => uint256 pokpegId)) _ownedPokpegs; // Pokpeg by owner index
-    mapping(address owner => mapping(uint pokpegId => uint index)) _ownedPokpegsIndexes; // Pokpeg indices by ID
-    mapping(address owner => mapping(uint pokpegId => bool isOwn)) _owns; // ownership by Pokpeg ID
+    // Ufrogs for each owner
+    mapping(address owner => uint) _counts; // Ufrog count per owner
+    mapping(address owner => mapping(uint index => uint256 ufrogId)) _ownedUfrogs; // Ufrog by owner index
+    mapping(address owner => mapping(uint ufrogId => uint index)) _ownedUfrogsIndexes; // Ufrog indices by ID
+    mapping(address owner => mapping(uint ufrogId => bool isOwn)) _owns; // ownership by Ufrog ID
 
-    // Pokpeg holders list
+    // Ufrog holders list
     mapping(uint index => address user) _holderList;
     mapping(address user => uint index) _holderListNumbers; // holder number in list (0 means not a holder)
 
-    uint _pokpegsTotalCount; // total Pokpeg count
+    uint _ufrogsTotalCount; // total Ufrog count
     uint _holdersCount; // total holder count
     IRandomSeedProvider public randomSeedProvider; // random seed provider
 
     /// @dev Image parameters provider (element counts and palette sizes).
     IImageParams public imageParams;
 
-    /// @dev Inserts an existing Pokpeg (by pokpegId) into the owner's list.
-    /// @notice Seed must already exist in _pokpegs[pokpegId].
-    function _insertExistingPokpegToOwner(address owner, uint pokpegId) internal {
+    /// @dev Inserts an existing Ufrog (by ufrogId) into the owner's list.
+    /// @notice Seed must already exist in _ufrogs[ufrogId].
+    function _insertExistingUfrogToOwner(address owner, uint ufrogId) internal {
         // add to owner's list
-        _ownedPokpegs[owner][_counts[owner]] = pokpegId;
-        _ownedPokpegsIndexes[owner][pokpegId] = _counts[owner];
+        _ownedUfrogs[owner][_counts[owner]] = ufrogId;
+        _ownedUfrogsIndexes[owner][ufrogId] = _counts[owner];
         _counts[owner]++;
-        _owns[owner][pokpegId] = true;
+        _owns[owner][ufrogId] = true;
 
         // add owner to holder list if not present
         if (!IsHolder(owner)) {
@@ -52,25 +52,25 @@ contract Pokpeg is IPokpeg {
         }
     }
 
-    /// @dev Removes Pokpeg from owner's list (but does NOT delete the seed).
-    function _removePokpegFromOwner(address owner, uint pokpegId) internal {
+    /// @dev Removes Ufrog from owner's list (but does NOT delete the seed).
+    function _removeUfrogFromOwner(address owner, uint ufrogId) internal {
         // index of the removed item
-        uint idx = _ownedPokpegsIndexes[owner][pokpegId];
+        uint idx = _ownedUfrogsIndexes[owner][ufrogId];
         uint lastIdx = _counts[owner] - 1;
 
         if (idx != lastIdx) {
             // swap-with-last to keep list compact
-            uint256 lastId = _ownedPokpegs[owner][lastIdx];
-            _ownedPokpegs[owner][idx] = lastId;
-            _ownedPokpegsIndexes[owner][lastId] = idx;
+            uint256 lastId = _ownedUfrogs[owner][lastIdx];
+            _ownedUfrogs[owner][idx] = lastId;
+            _ownedUfrogsIndexes[owner][lastId] = idx;
         }
 
         // clear last slot and indices
-        delete _ownedPokpegs[owner][lastIdx];
-        delete _ownedPokpegsIndexes[owner][pokpegId];
+        delete _ownedUfrogs[owner][lastIdx];
+        delete _ownedUfrogsIndexes[owner][ufrogId];
 
         _counts[owner]--;
-        _owns[owner][pokpegId] = false;
+        _owns[owner][ufrogId] = false;
 
         // remove owner from holder list if they own none
         if (_counts[owner] == 0 && IsHolder(owner)) {
@@ -78,14 +78,14 @@ contract Pokpeg is IPokpeg {
         }
     }
 
-    /// @dev Restricts function to the Pokpeg owner.
-    modifier onlyPokpegOwner(uint pokpegId) {
-        if (!_owns[msg.sender][pokpegId]) revert NotPokpegOwner();
+    /// @dev Restricts function to the Ufrog owner.
+    modifier onlyUfrogOwner(uint ufrogId) {
+        if (!_owns[msg.sender][ufrogId]) revert NotUfrogOwner();
         _;
     }
-    /// @dev Ensures Pokpeg index is within bounds.
-    modifier onlyPokpegIndex(address owner, uint index) {
-        if (index >= _counts[owner]) revert PokpegIndexOutOfRange();
+    /// @dev Ensures Ufrog index is within bounds.
+    modifier onlyUfrogIndex(address owner, uint index) {
+        if (index >= _counts[owner]) revert UfrogIndexOutOfRange();
         _;
     }
 
@@ -136,40 +136,40 @@ contract Pokpeg is IPokpeg {
         return _holderListNumbers[owner] > 0;
     }
 
-    function PokpegsTotalCount() external view returns (uint) {
-        return _pokpegsTotalCount;
+    function UfrogsTotalCount() external view returns (uint) {
+        return _ufrogsTotalCount;
     }
 
     function HoldersCount() external view returns (uint) {
         return _holdersCount;
     }
 
-    function OwnerPokpegsCount(address owner) public view returns (uint) {
+    function OwnerUfrogsCount(address owner) public view returns (uint) {
         return _counts[owner];
     }
 
-    function OwnerPokpeg(
+    function OwnerUfrog(
         address owner,
         uint index
-    ) external view returns (PokpegSeedData memory) {
-        if (index >= _counts[owner]) revert PokpegIndexOutOfRange();
-        uint256 id = _ownedPokpegs[owner][index];
-        return PokpegSeedData({id: id, seed: _pokpegs[id]});
+    ) external view returns (UfrogSeedData memory) {
+        if (index >= _counts[owner]) revert UfrogIndexOutOfRange();
+        uint256 id = _ownedUfrogs[owner][index];
+        return UfrogSeedData({id: id, seed: _ufrogs[id]});
     }
 
-    function OwnerPokpegIndex(
+    function OwnerUfrogIndex(
         address owner,
-        uint pokpegId
+        uint ufrogId
     ) external view returns (uint index) {
-        if (!_owns[owner][pokpegId]) revert NotPokpegOwner();
-        return _ownedPokpegsIndexes[owner][pokpegId];
+        if (!_owns[owner][ufrogId]) revert NotUfrogOwner();
+        return _ownedUfrogsIndexes[owner][ufrogId];
     }
 
     function OwnerOwns(
         address owner,
-        uint pokpegId
+        uint ufrogId
     ) external view returns (bool) {
-        return _owns[owner][pokpegId];
+        return _owns[owner][ufrogId];
     }
 
     function Holder(uint index) external view returns (address) {
@@ -180,118 +180,118 @@ contract Pokpeg is IPokpeg {
         return _holderListNumbers[owner];
     }
 
-    /// @notice returns a page of pokpeg IDs and seeds for a given owner
+    /// @notice returns a page of ufrog IDs and seeds for a given owner
     /// @param owner owner address
     /// @param page zero-based page index
     /// @param pageSize number of items per page
-    function OwnerPokpegsPage(
+    function OwnerUfrogsPage(
         address owner,
         uint page,
         uint pageSize
-    ) external view override returns (PokpegSeedData[] memory pokpegs) {
+    ) external view override returns (UfrogSeedData[] memory ufrogs) {
         uint count = _counts[owner];
-        if (pageSize == 0) return new PokpegSeedData[](0);
+        if (pageSize == 0) return new UfrogSeedData[](0);
 
         uint start = page * pageSize;
-        if (start >= count) return new PokpegSeedData[](0);
+        if (start >= count) return new UfrogSeedData[](0);
 
         uint end = start + pageSize;
         if (end > count) end = count;
 
         uint len = end - start;
-        pokpegs = new PokpegSeedData[](len);
+        ufrogs = new UfrogSeedData[](len);
         for (uint i = 0; i < len; i++) {
             uint idx = start + i;
-            uint256 inscId = _ownedPokpegs[owner][idx];
-            pokpegs[i] = PokpegSeedData({id: inscId, seed: _pokpegs[inscId]});
+            uint256 inscId = _ownedUfrogs[owner][idx];
+            ufrogs[i] = UfrogSeedData({id: inscId, seed: _ufrogs[inscId]});
         }
     }
 
-    /// @dev Reorders owner's Pokpeg: pokpegId goes to newIndex, others shift.
-    function ReorderPokpeg(
+    /// @dev Reorders owner's Ufrog: ufrogId goes to newIndex, others shift.
+    function ReorderUfrog(
         address owner,
-        uint pokpegId,
+        uint ufrogId,
         uint newIndex
-    ) external override onlyPokpegOwner(pokpegId) onlyPokpegIndex(owner, newIndex) {
-        uint currentIndex = _ownedPokpegsIndexes[owner][pokpegId];
+    ) external override onlyUfrogOwner(ufrogId) onlyUfrogIndex(owner, newIndex) {
+        uint currentIndex = _ownedUfrogsIndexes[owner][ufrogId];
         if (newIndex == currentIndex) return;
 
         // take out element
-        uint256 id = _ownedPokpegs[owner][currentIndex];
+        uint256 id = _ownedUfrogs[owner][currentIndex];
 
         // shift based on direction
         if (newIndex < currentIndex) {
             // shift right: [newIndex .. currentIndex-1] -> +1
             for (uint i = currentIndex; i > newIndex; i--) {
-                _ownedPokpegs[owner][i] = _ownedPokpegs[owner][i - 1];
-                _ownedPokpegsIndexes[owner][_ownedPokpegs[owner][i]] = i;
+                _ownedUfrogs[owner][i] = _ownedUfrogs[owner][i - 1];
+                _ownedUfrogsIndexes[owner][_ownedUfrogs[owner][i]] = i;
             }
         } else {
             // newIndex > currentIndex: shift left: [currentIndex+1 .. newIndex] -> -1
             for (uint i = currentIndex; i < newIndex; i++) {
-                _ownedPokpegs[owner][i] = _ownedPokpegs[owner][i + 1];
-                _ownedPokpegsIndexes[owner][_ownedPokpegs[owner][i]] = i;
+                _ownedUfrogs[owner][i] = _ownedUfrogs[owner][i + 1];
+                _ownedUfrogsIndexes[owner][_ownedUfrogs[owner][i]] = i;
             }
         }
 
         // place element into new slot
-        _ownedPokpegs[owner][newIndex] = id;
-        _ownedPokpegsIndexes[owner][id] = newIndex;
+        _ownedUfrogs[owner][newIndex] = id;
+        _ownedUfrogsIndexes[owner][id] = newIndex;
     }
 
-    /// @dev Swaps pokpegId with the element at newIndex without shifting (gas-optimized).
-    function ReorderPokpegPair(
+    /// @dev Swaps ufrogId with the element at newIndex without shifting (gas-optimized).
+    function ReorderUfrogPair(
         address owner,
-        uint pokpegId,
+        uint ufrogId,
         uint newIndex
-    ) external override onlyPokpegOwner(pokpegId) onlyPokpegIndex(owner, newIndex) {
-        uint currentIndex = _ownedPokpegsIndexes[owner][pokpegId];
+    ) external override onlyUfrogOwner(ufrogId) onlyUfrogIndex(owner, newIndex) {
+        uint currentIndex = _ownedUfrogsIndexes[owner][ufrogId];
         if (newIndex == currentIndex) return;
 
-        uint256 otherId = _ownedPokpegs[owner][newIndex];
+        uint256 otherId = _ownedUfrogs[owner][newIndex];
 
         // swap in array
-        _ownedPokpegs[owner][newIndex] = pokpegId;
-        _ownedPokpegs[owner][currentIndex] = otherId;
+        _ownedUfrogs[owner][newIndex] = ufrogId;
+        _ownedUfrogs[owner][currentIndex] = otherId;
 
         // update indices
-        _ownedPokpegsIndexes[owner][pokpegId] = newIndex;
-        _ownedPokpegsIndexes[owner][otherId] = currentIndex;
+        _ownedUfrogsIndexes[owner][ufrogId] = newIndex;
+        _ownedUfrogsIndexes[owner][otherId] = currentIndex;
     }
 
-    /// @notice Creates a new Pokpeg for the owner.
+    /// @notice Creates a new Ufrog for the owner.
     /// @param owner Owner address
-    /// @param seed Encoded Pokpeg value
-    function _mintPokpeg(address owner, uint256 seed) internal {
-        PokpegSeedData memory seedData = _createPokpeg(owner, seed);
-        emit OnPokpegMinted(owner, seedData.id);
+    /// @param seed Encoded Ufrog value
+    function _mintUfrog(address owner, uint256 seed) internal {
+        UfrogSeedData memory seedData = _createUfrog(owner, seed);
+        emit OnUfrogMinted(owner, seedData.id);
     }
 
-    /// @notice Creates a new Pokpeg for the owner.
+    /// @notice Creates a new Ufrog for the owner.
     /// @param owner Owner address
-    function _mintPokpeg(address owner, Random memory random) internal {
-        _mintPokpeg(owner, _nextPokpeg(random));
+    function _mintUfrog(address owner, Random memory random) internal {
+        _mintUfrog(owner, _nextUfrog(random));
     }
 
-    function _createPokpeg(
+    function _createUfrog(
         address owner,
         uint256 seed
-    ) private returns (PokpegSeedData memory seedData) {
-        uint pokpegId = ++_pokpegsTotalCount;
-        _pokpegs[pokpegId] = seed;
-        _insertExistingPokpegToOwner(owner, pokpegId);
-        return PokpegSeedData({id: pokpegId, seed: seed});
+    ) private returns (UfrogSeedData memory seedData) {
+        uint ufrogId = ++_ufrogsTotalCount;
+        _ufrogs[ufrogId] = seed;
+        _insertExistingUfrogToOwner(owner, ufrogId);
+        return UfrogSeedData({id: ufrogId, seed: seed});
     }
 
-    /// @notice Generates a random Pokpeg.
+    /// @notice Generates a random Ufrog.
     /// @param random Generator state struct
-    function _nextPokpeg(
+    function _nextUfrog(
         Random memory random
     ) internal view returns (uint256 seed) {
         // get aggregated parameters (element counts and palette sizes)
         ImageParams memory p = imageParams.getImageParams();
 
-        PokpegMetadata memory s;
+        UfrogMetadata memory s;
 
         // background (100%) — index in 0..backgroundColorsCount-1
         s.backGroundColor = p.backgroundColorsCount == 0
@@ -360,46 +360,46 @@ contract Pokpeg is IPokpeg {
         }
 
         // encode struct into uint256
-        seed = PokpegMetadataLibrary.encode(s);
+        seed = UfrogMetadataLibrary.encode(s);
         return seed;
     }
 
-    /// @notice Removes a Pokpeg from the owner.
+    /// @notice Removes a Ufrog from the owner.
     /// @param owner Owner address
-    /// @param pokpegId Pokpeg ID
-    function _burnPokpeg(
+    /// @param ufrogId Ufrog ID
+    function _burnUfrog(
         address owner,
-        uint pokpegId
+        uint ufrogId
     ) internal returns (uint256 seed) {
-        uint256 deletedSeed = _deletePokpeg(owner, pokpegId);
-        emit OnPokpegBurned(owner, pokpegId);
+        uint256 deletedSeed = _deleteUfrog(owner, ufrogId);
+        emit OnUfrogBurned(owner, ufrogId);
         return deletedSeed;
     }
 
-    function _deletePokpeg(
+    function _deleteUfrog(
         address owner,
-        uint pokpegId
+        uint ufrogId
     ) internal returns (uint256 seed) {
         // remove ownership and delete from owner's list
-        _removePokpegFromOwner(owner, pokpegId);
+        _removeUfrogFromOwner(owner, ufrogId);
 
         // delete seed
-        seed = _pokpegs[pokpegId];
-        delete _pokpegs[pokpegId];
+        seed = _ufrogs[ufrogId];
+        delete _ufrogs[ufrogId];
 
         return seed;
     }
 
-    /// @notice Transfers a Pokpeg from one owner to another.
+    /// @notice Transfers a Ufrog from one owner to another.
     /// @param from Sender address
     /// @param to Recipient address
-    /// @param pokpegId Pokpeg ID
-    function _transferPokpeg(address from, address to, uint pokpegId) internal {
-        // remove pokpegId from sender list, keep seed
-        _removePokpegFromOwner(from, pokpegId);
-        // insert same pokpegId into receiver list (ID preserved)
-        _insertExistingPokpegToOwner(to, pokpegId);
-        emit OnPokpegTransfer(from, to, pokpegId);
+    /// @param ufrogId Ufrog ID
+    function _transferUfrog(address from, address to, uint ufrogId) internal {
+        // remove ufrogId from sender list, keep seed
+        _removeUfrogFromOwner(from, ufrogId);
+        // insert same ufrogId into receiver list (ID preserved)
+        _insertExistingUfrogToOwner(to, ufrogId);
+        emit OnUfrogTransfer(from, to, ufrogId);
     }
 
     /// @notice Removes holder from the holder list.
@@ -410,38 +410,38 @@ contract Pokpeg is IPokpeg {
         _holdersCount--;
     }
 
-    function transferPokpeg(
+    function transferUfrog(
         address to,
-        uint pokpegId
-    ) external override onlyPokpegOwner(pokpegId) {
-        _transferPokpeg(msg.sender, to, pokpegId);
-        _afterPokpegTransferred(msg.sender, to, pokpegId);
+        uint ufrogId
+    ) external override onlyUfrogOwner(ufrogId) {
+        _transferUfrog(msg.sender, to, ufrogId);
+        _afterUfrogTransferred(msg.sender, to, ufrogId);
     }
 
-    function transferPokpegsList(
+    function transferUfrogsList(
         address to,
-        uint[] calldata pokpegIds
+        uint[] calldata ufrogIds
     ) external override {
-        uint len = pokpegIds.length;
+        uint len = ufrogIds.length;
         if (len == 0) return;
 
         for (uint i = 0; i < len; ++i) {
-            if (!_owns[msg.sender][pokpegIds[i]]) revert NotPokpegOwner();
-            _transferPokpeg(msg.sender, to, pokpegIds[i]);
+            if (!_owns[msg.sender][ufrogIds[i]]) revert NotUfrogOwner();
+            _transferUfrog(msg.sender, to, ufrogIds[i]);
         }
 
-        _afterPokpegsListTransferred(msg.sender, to, pokpegIds);
+        _afterUfrogsListTransferred(msg.sender, to, ufrogIds);
     }
 
-    function _afterPokpegTransferred(
+    function _afterUfrogTransferred(
         address from,
         address to,
-        uint pokpegId
+        uint ufrogId
     ) internal virtual {}
 
-    function _afterPokpegsListTransferred(
+    function _afterUfrogsListTransferred(
         address from,
         address to,
-        uint[] calldata pokpegIds
+        uint[] calldata ufrogIds
     ) internal virtual {}
 }

@@ -1,4 +1,4 @@
-# Pokpeg / PokpegHook
+# Ufrog / UfrogHook
 
 > **Fully on-chain pixel-art NFTs, minted in lockstep with a Uniswap V4 ERC20 token.**
 
@@ -14,7 +14,7 @@
 
 - **100% on-chain SVG** — every pixel is rendered from `<rect>` data stored in contract storage. No IPFS, no off-chain renderer, no JSON gateway.
 - **Uniswap V4 Hook driven randomness** — a custom `BaseHook` re-stirs the seed on every swap; `keccak256(count, prevSeed, block.timestamp, block.prevrandao, block.number)`.
-- **ERC20 ↔ NFT strong consistency** — `balanceOf(user) / 1e18 == OwnerPokpegsCount(user)` is enforced by `_afterTokenTransfer`. Buying mints, selling burns.
+- **ERC20 ↔ NFT strong consistency** — `balanceOf(user) / 1e18 == OwnerUfrogsCount(user)` is enforced by `_afterTokenTransfer`. Buying mints, selling burns.
 - **Trait packed into one `uint256`** — 18 trait fields × 1 byte each, written in a single `SSTORE`.
 - **Permissionless rarity** — rare traits emerge from probability masks (e.g. horn 20%, accessories/wings 30%, hair/tail 80%) instead of an explicit rarity table.
 - **Fair launch** — `maxBuy()` opens at 1% of supply and grows linearly by 0.01% per second, blocking snipers without a centralized whitelist.
@@ -27,27 +27,27 @@
 flowchart LR
     User((User))
     Pool[Uniswap V4 Pool]
-    Hook[PokpegHook<br/>BaseHook + IRandomSeedProvider + SvgGenerator]
-    Token[PokpegToken<br/>Solady ERC20 + Pokpeg]
-    Pokpeg[Pokpeg<br/>holder list + mint/burn/transfer]
-    Meta[PokpegMetadata<br/>uint256 bit-packing]
+    Hook[UfrogHook<br/>BaseHook + IRandomSeedProvider + SvgGenerator]
+    Token[UfrogToken<br/>Solady ERC20 + Ufrog]
+    Ufrog[Ufrog<br/>holder list + mint/burn/transfer]
+    Meta[UfrogMetadata<br/>uint256 bit-packing]
     Rects[SvgRects<br/>Rect -> &lt;rect&gt;]
 
     User -- swap --> Pool
     Pool -- afterSwap / afterAddLiquidity --> Hook
     Hook -- randomSeed() --> Token
-    Token -- _afterTokenTransfer --> Pokpeg
-    Pokpeg -- decode/encode --> Meta
+    Token -- _afterTokenTransfer --> Ufrog
+    Ufrog -- decode/encode --> Meta
     Hook -- generate(seed) --> Rects
     Meta --> Rects
 ```
 
 | Layer       | Contract             | Responsibility                                                      |
 | ----------- | -------------------- | ------------------------------------------------------------------- |
-| Liquidity   | `PokpegHook.sol`     | V4 Hook, random source, SVG renderer, token activator               |
-| Token       | `PokpegToken.sol`    | Solady ERC20 + sync rules between balance and NFT count             |
-| NFT core    | `Pokpeg.sol`         | Holder list, owned-list management, `_nextPokpeg` (random sampling) |
-| Metadata    | `PokpegMetadata.sol` | 18-trait `uint256` codec                                            |
+| Liquidity   | `UfrogHook.sol`     | V4 Hook, random source, SVG renderer, token activator               |
+| Token       | `UfrogToken.sol`    | Solady ERC20 + sync rules between balance and NFT count             |
+| NFT core    | `Ufrog.sol`         | Holder list, owned-list management, `_nextUfrog` (random sampling) |
+| Metadata    | `UfrogMetadata.sol` | 18-trait `uint256` codec                                            |
 | Pixel layer | `SvgRects.sol`       | Convert `Rect{x,y,w,h}` to SVG `<rect>` strings                     |
 
 ## 🎨 How On-Chain SVG Generation Works
@@ -94,13 +94,13 @@ flowchart LR
 | 4    | `hornColor`       | `0..36`        |
 | …    | … (15 more)       | …              |
 
-Encoding/decoding is performed by `PokpegMetadataLibrary.encode/decode` so a Pokpeg costs **one storage slot**.
+Encoding/decoding is performed by `UfrogMetadataLibrary.encode/decode` so a Ufrog costs **one storage slot**.
 
 ### `generateSvg` loop (simplified)
 
 ```solidity
 function generate(uint256 seed) public view returns (string memory svg) {
-    PokpegMetadata memory m = PokpegMetadataLibrary.decode(seed);
+    UfrogMetadata memory m = UfrogMetadataLibrary.decode(seed);
 
     svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' shape-rendering='crispEdges'>";
 
@@ -136,7 +136,7 @@ function _appendLayer(string memory svg, Rect[] storage rects, string memory col
 
 ```text
 seed (uint256) =
-  0x...  --decode-->  PokpegMetadata{
+  0x...  --decode-->  UfrogMetadata{
                          backGroundColor: 2,
                          body: 4, bodyColor: 17,
                          horn: 0,                    // 80% chance horn was skipped
@@ -155,7 +155,7 @@ Everything above runs inside `view` calls — there is no off-chain renderer in 
 
 ## 🎲 Randomness Model
 
-`PokpegHook` implements `IRandomSeedProvider`. All mints fetch entropy via:
+`UfrogHook` implements `IRandomSeedProvider`. All mints fetch entropy via:
 
 ```solidity
 function randomSeed() external view returns (uint256) { return _seed; }
@@ -182,14 +182,14 @@ _seed = uint256(keccak256(abi.encodePacked(
 
 ## 💱 ERC20 ↔ NFT Synchronization
 
-`PokpegToken` overrides `_afterTokenTransfer(from, to, value)` and dispatches by transfer type. With `UNIT_PER_POKPEG = 1e18`, every whole token is backed by exactly one Pokpeg NFT.
+`UfrogToken` overrides `_afterTokenTransfer(from, to, value)` and dispatches by transfer type. With `UNIT_PER_UFROG = 1e18`, every whole token is backed by exactly one Ufrog NFT.
 
 | Path             | Behavior                                                                 |
 | ---------------- | ------------------------------------------------------------------------ |
-| `pool → user`    | Buy: subject to `maxBuy()`, mint `value / 1e18` new Pokpegs to receiver  |
-| `user → user`    | Move: transfer up to `min(senderPokpegs, value/1e18)` existing IDs; burn the remainder |
-| `user → pool`    | Sell: burn `value / 1e18` Pokpegs from sender                            |
-| `user → 0x0`     | Direct burn: burn `value / 1e18` Pokpegs                                 |
+| `pool → user`    | Buy: subject to `maxBuy()`, mint `value / 1e18` new Ufrogs to receiver  |
+| `user → user`    | Move: transfer up to `min(senderUfrogs, value/1e18)` existing IDs; burn the remainder |
+| `user → pool`    | Sell: burn `value / 1e18` Ufrogs from sender                            |
+| `user → 0x0`     | Direct burn: burn `value / 1e18` Ufrogs                                 |
 
 **Fair launch — `maxBuy()`**
 
@@ -204,12 +204,12 @@ So at `t = 0` a single buy is capped at 1% of supply, and the cap relaxes by 0.0
 
 | File                                       | Responsibility                                                     | Key functions                                                                 |
 | ------------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `contracts/pokpegs_hook/PokpegHook.sol`    | V4 Hook + random seed + SVG renderer                               | `afterAddLiquidity`, `afterSwap`, `randomSeed`, `generate`                    |
-| `contracts/pokpegs_hook/HookFactory.sol`   | Deploys the hook with the correct address-flag prefix              | `deploy`                                                                      |
-| `contracts/token/PokpegToken.sol`          | Solady ERC20 + balance↔NFT sync + `maxBuy` fair launch             | `start`, `transfer`, `_afterTokenTransfer`, `maxBuy`                          |
+| `contracts/ufrogs_hook/UfrogHook.sol`    | V4 Hook + random seed + SVG renderer                               | `afterAddLiquidity`, `afterSwap`, `randomSeed`, `generate`                    |
+| `contracts/ufrogs_hook/HookFactory.sol`   | Deploys the hook with the correct address-flag prefix              | `deploy`                                                                      |
+| `contracts/token/UfrogToken.sol`          | Solady ERC20 + balance↔NFT sync + `maxBuy` fair launch             | `start`, `transfer`, `_afterTokenTransfer`, `maxBuy`                          |
 | `contracts/token/IStartableToken.sol`      | Interface gating activation to the hook                            | `start`                                                                       |
-| `contracts/pokpegs/Pokpeg.sol`             | Holder list, owner list, random trait sampling                     | `_mintPokpeg`, `_burnPokpeg`, `_transferPokpeg`, `_nextPokpeg`, `OwnerPokpegsPage` |
-| `contracts/svg_generation/PokpegMetadata.sol` | 18-trait `uint256` codec                                        | `encode`, `decode`                                                            |
+| `contracts/ufrogs/Ufrog.sol`             | Holder list, owner list, random trait sampling                     | `_mintUfrog`, `_burnUfrog`, `_transferUfrog`, `_nextUfrog`, `OwnerUfrogsPage` |
+| `contracts/svg_generation/UfrogMetadata.sol` | 18-trait `uint256` codec                                        | `encode`, `decode`                                                            |
 | `contracts/svg_generation/SvgRects.sol`    | `Rect{x,y,w,h}` → `<rect …/>` string                               | `toRect`                                                                      |
 | `contracts/svg_generation/IImageParams.sol`| Aggregated counts (per-layer template count + palette sizes)       | `getImageParams`                                                              |
 | `contracts/library/IRandomSeedProvider.sol`| Random-source interface                                            | `randomSeed`                                                                  |
@@ -222,8 +222,8 @@ So at `t = 0` a single buy is capped at 1% of supply, and the cap relaxes by 0.0
 
 ```bash
 # 1. install
-git clone https://github.com/<you>/pokpeg.git
-cd pokpeg
+git clone https://github.com/<you>/ufrog.git
+cd ufrog
 npm install        # or pnpm / yarn
 forge install      # if you use Foundry
 
@@ -239,19 +239,19 @@ npx hardhat run scripts/deploy-token.ts  --network <net>
 # 4. upload trait assets (Rect[] for body / hair / eyes / …)
 npx hardhat run scripts/upload-traits.ts --network <net>
 
-# 5. create the Uniswap V4 pool with PokpegHook attached, add initial liquidity
+# 5. create the Uniswap V4 pool with UfrogHook attached, add initial liquidity
 #    -> first afterAddLiquidity call activates token.start()
 
-# 6. swap pokPEG in / out — Pokpegs are minted / burned automatically
+# 6. swap uFROG in / out — Ufrogs are minted / burned automatically
 ```
 
 ## 🛡 Security Notes & Limitations
 
 - **Validator influence on randomness** — `block.prevrandao` raises the bar but a validator that builds the block can still bias `block.timestamp` / ordering within their own block. Treat mint outcomes as *fair under normal conditions*, not *VRF-grade*.
-- **Owner-uploaded traits** — `Rect[]` for each layer is loaded by the project owner. Until ownership is renounced, the owner can replace future templates (existing seeds keep pointing at the same template ID, so already-minted Pokpegs render the same image as before *only as long as that ID isn't overwritten*).
+- **Owner-uploaded traits** — `Rect[]` for each layer is loaded by the project owner. Until ownership is renounced, the owner can replace future templates (existing seeds keep pointing at the same template ID, so already-minted Ufrogs render the same image as before *only as long as that ID isn't overwritten*).
 - **Unbounded SVG cost** — gas for `tokenURI`/`generate` grows linearly with the number of `<rect>` per chosen template. Keep per-layer rect counts modest.
 - **Strict balance-NFT pairing** — fractional balances (`balance % 1e18 != 0`) carry no NFT; recipients of dust get fewer NFTs than face value.
-- **No ERC-721 standard surface** — Pokpegs are first-class on-chain objects keyed by `pokpegId`; they are *not* exposed through the standard ERC-721 interface, so wallets/marketplaces that don't integrate `Pokpeg`/`PokpegToken` directly will not see them as classic NFTs.
+- **No ERC-721 standard surface** — Ufrogs are first-class on-chain objects keyed by `ufrogId`; they are *not* exposed through the standard ERC-721 interface, so wallets/marketplaces that don't integrate `Ufrog`/`UfrogToken` directly will not see them as classic NFTs.
 - **No royalty / no DAO** — the contracts intentionally ship without royalty enforcement or governance.
 
 ## 🤝 Contributing
@@ -259,7 +259,7 @@ npx hardhat run scripts/upload-traits.ts --network <net>
 PRs are welcome. Please:
 
 1. Open an issue describing the change.
-2. Add Foundry tests for any logic touching `Pokpeg`, `PokpegToken` or `PokpegHook`.
+2. Add Foundry tests for any logic touching `Ufrog`, `UfrogToken` or `UfrogHook`.
 3. Keep storage layout backwards compatible for already-deployed instances.
 
 ## 📜 License
@@ -273,4 +273,4 @@ PRs are welcome. Please:
 
 ## Why fully on-chain matters
 
-NFTs whose images live on a centralized server or a pinning service are only as permanent as someone's monthly invoice. Pokpeg encodes its art *as code and storage* on the same chain that owns it: as long as the chain runs, every Pokpeg can be re-rendered, byte-for-byte, by anyone reading the contract. **The token, the art, and the randomness all live in the same place — and stay there.**
+NFTs whose images live on a centralized server or a pinning service are only as permanent as someone's monthly invoice. Ufrog encodes its art *as code and storage* on the same chain that owns it: as long as the chain runs, every Ufrog can be re-rendered, byte-for-byte, by anyone reading the contract. **The token, the art, and the randomness all live in the same place — and stay there.**

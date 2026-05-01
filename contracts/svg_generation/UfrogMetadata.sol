@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-/// @dev Metadata structure for Pokpeg.
-/// If a value is 0, the item is absent in Pokpeg.
-struct PokpegMetadata {
+/// @dev Metadata structure for Ufrog.
+/// If a value is 0, the item is absent in Ufrog.
+struct UfrogMetadata {
     uint8 backGroundColor; // background color (can be 0)
     uint8 body;
     uint8 eyes;
@@ -24,7 +24,7 @@ struct PokpegMetadata {
     uint8 tailColor;
 }
 
-/// @dev Library for encoding/decoding PokpegMetadata into uint256.
+/// @dev Library for encoding/decoding UfrogMetadata into uint256.
 /// Each item is omitted if its value is 0.
 /// 1 byte  - background color (can be 0)
 /// 2 byte  - horn
@@ -44,9 +44,9 @@ struct PokpegMetadata {
 /// 16 byte - ground color
 /// 17 byte - accessories color
 /// 18 byte - tail color
-library PokpegMetadataLibrary {
-    /// @dev Encodes PokpegMetadata into uint256.
-    function encode(PokpegMetadata memory seed) internal pure returns (uint256 result) {
+library UfrogMetadataLibrary {
+    /// @dev Encodes UfrogMetadata into uint256.
+    function encode(UfrogMetadata memory seed) internal pure returns (uint256 result) {
         result |= uint256(seed.backGroundColor) << 0;
         result |= uint256(seed.horn) << 8;
         result |= uint256(seed.accessories) << 16;
@@ -67,10 +67,10 @@ library PokpegMetadataLibrary {
         result |= uint256(seed.tailColor) << 136;
     }
 
-    /// @dev Decodes uint256 into PokpegMetadata.
-    function decode(uint256 seed) internal pure returns (PokpegMetadata memory) {
+    /// @dev Decodes uint256 into UfrogMetadata.
+    function decode(uint256 seed) internal pure returns (UfrogMetadata memory) {
         return
-            PokpegMetadata({
+            UfrogMetadata({
                 backGroundColor: uint8(seed & 0xFF),
                 body: uint8((seed >> 72) & 0xFF),
                 eyes: uint8((seed >> 64) & 0xFF),

@@ -21,7 +21,7 @@ struct ImageParams {
 }
 
 interface IImageParams {
-    /// @dev Returns aggregated parameters for seed/Pokpeg generation.
+    /// @dev Returns aggregated parameters for seed/Ufrog generation.
     function getImageParams() external view returns (ImageParams memory);
 }
 

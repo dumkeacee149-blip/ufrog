@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import "../pokpegs/Pokpeg.sol";
+import "../ufrogs/Ufrog.sol";
 import {ERC20} from "solady/src/tokens/ERC20.sol";
 import {Ownable} from "solady/src/auth/Ownable.sol";
 import {IStartableToken} from "./IStartableToken.sol";
 
-/// @title PokpegToken
-/// @notice ERC20 token that syncs Pokpeg with balances, excluding the liquidity pool address.
-/// - Mints Pokpegs on transfers from the pool
-/// - Burns Pokpegs when sending to the pool or zero address
-/// - Transfers Pokpegs 1:1 on user-to-user transfers
-/// All operations use UNIT_PER_POKPEG (tokens per Pokpeg) to avoid excessive minting.
-contract PokpegToken is Pokpeg, ERC20, Ownable, IStartableToken {
-    error AddressCanNotReceivePokpeg();
+/// @title UfrogToken
+/// @notice ERC20 token that syncs Ufrog with balances, excluding the liquidity pool address.
+/// - Mints Ufrogs on transfers from the pool
+/// - Burns Ufrogs when sending to the pool or zero address
+/// - Transfers Ufrogs 1:1 on user-to-user transfers
+/// All operations use UNIT_PER_UFROG (tokens per Ufrog) to avoid excessive minting.
+contract UfrogToken is Ufrog, ERC20, Ownable, IStartableToken {
+    error AddressCanNotReceiveUfrog();
 
-    uint256 public constant UNIT_PER_POKPEG = 1e18; // tokens per Pokpeg
+    uint256 public constant UNIT_PER_UFROG = 1e18; // tokens per Ufrog
     uint256 public constant INITIAL_SUPPLY = 10_000e18; // initial supply to owner
 
     // max buy configuration
@@ -24,7 +24,7 @@ contract PokpegToken is Pokpeg, ERC20, Ownable, IStartableToken {
         (INITIAL_SUPPLY * 1000) / MAX_BUY_PRECISION; // 1.0% of initial supply
     uint256 constant _addMaxBuyPercentPerSec = 10; // add 0.01%/second
 
-    address immutable _notMintableAccount; // deployer cannot mint Pokpegs to prevent abuse
+    address immutable _notMintableAccount; // deployer cannot mint Ufrogs to prevent abuse
     uint256 _startTime;
     address public hook;
 
@@ -38,8 +38,8 @@ contract PokpegToken is Pokpeg, ERC20, Ownable, IStartableToken {
         _notMintableAccount = owner_;
     }
 
-    modifier canReceivePokpegs(address addr) {
-        if (!_canReceivePokpegs(addr)) revert AddressCanNotReceivePokpeg();
+    modifier canReceiveUfrogs(address addr) {
+        if (!_canReceiveUfrogs(addr)) revert AddressCanNotReceiveUfrog();
         _;
     }
 
@@ -50,11 +50,11 @@ contract PokpegToken is Pokpeg, ERC20, Ownable, IStartableToken {
     }
 
     function name() public pure override returns (string memory) {
-        return "pokPEG";
+        return "uFROG";
     }
 
     function symbol() public pure override returns (string memory) {
-        return "pokPEG";
+        return "uFROG";
     }
 
     /// @notice Sets the liquidity pool address and enables buying.
@@ -100,7 +100,7 @@ contract PokpegToken is Pokpeg, ERC20, Ownable, IStartableToken {
     }
 
     // methods
-    /// @dev Reacts to token transfers and syncs Pokpeg.
+    /// @dev Reacts to token transfers and syncs Ufrog.
     function _afterTokenTransfer(
         address from,
         address to,
@@ -121,100 +121,100 @@ contract PokpegToken is Pokpeg, ERC20, Ownable, IStartableToken {
         // If pool is not set yet, do not sync (e.g. during initial mint).
         if (pool == address(0)) return;
 
-        // pool -> user: mint Pokpegs
+        // pool -> user: mint Ufrogs
         if (from == pool && to != address(0)) {
             // deployer will not have hooks to prevent the abuse
             if (_notMintableAccount == to) return;
             require(isStarted(), "not started");
             // max buy limit (grows over time)
             require(amount <= maxBuy(), "buy limit");
-            _mintPokpegs(to, amount / UNIT_PER_POKPEG, random);
+            _mintUfrogs(to, amount / UNIT_PER_UFROG, random);
             return;
         }
 
-        // determine how many Pokpegs to remove from sender
-        uint256 from_max_allowed = balanceOf(from) / UNIT_PER_POKPEG;
-        uint256 from_count = this.OwnerPokpegsCount(from);
+        // determine how many Ufrogs to remove from sender
+        uint256 from_max_allowed = balanceOf(from) / UNIT_PER_UFROG;
+        uint256 from_count = this.OwnerUfrogsCount(from);
         uint256 from_remove_cnount = from_count > from_max_allowed
             ? from_count - from_max_allowed
             : 0;
 
-        // determine how many Pokpegs the receiver can accept
-        uint256 to_max_allowed = balanceOf(to) / UNIT_PER_POKPEG;
-        uint256 to_count = this.OwnerPokpegsCount(to);
+        // determine how many Ufrogs the receiver can accept
+        uint256 to_max_allowed = balanceOf(to) / UNIT_PER_UFROG;
+        uint256 to_count = this.OwnerUfrogsCount(to);
         uint256 to_receive_allowed = to_count < to_max_allowed
             ? to_max_allowed - to_count
             : 0;
 
-        // if no Pokpegs to move, do nothing
+        // if no Ufrogs to move, do nothing
         if (from_remove_cnount == 0) return;
 
-        // if receiver cannot receive Pokpegs
-        if (!_canReceivePokpegs(to)) {
+        // if receiver cannot receive Ufrogs
+        if (!_canReceiveUfrogs(to)) {
             to_receive_allowed = 0;
         }
 
-        // user -> user: move Pokpegs
+        // user -> user: move Ufrogs
         uint256 move_qty = from_remove_cnount < to_receive_allowed
             ? from_remove_cnount
             : to_receive_allowed;
-        if (move_qty > 0) _movePokpegs(from, to, move_qty);
+        if (move_qty > 0) _moveUfrogs(from, to, move_qty);
 
-        // burn remaining Pokpegs from sender
-        _burnPokpegs(from, from_remove_cnount - move_qty);
+        // burn remaining Ufrogs from sender
+        _burnUfrogs(from, from_remove_cnount - move_qty);
     }
 
-    function _mintPokpegs(
+    function _mintUfrogs(
         address user,
         uint256 qty,
         Random memory random
     ) internal {
         for (uint256 i = 0; i < qty; i++) {
-            _mintPokpeg(user, random);
+            _mintUfrog(user, random);
         }
     }
 
-    function _burnPokpegs(address user, uint256 qty) internal {
+    function _burnUfrogs(address user, uint256 qty) internal {
         for (uint256 i = 0; i < qty; i++) {
-            uint count = this.OwnerPokpegsCount(user);
+            uint count = this.OwnerUfrogsCount(user);
             if (count == 0) break; // nothing to burn
             uint lastIdx = count - 1;
-            uint pokpegId = this.OwnerPokpeg(user, lastIdx).id;
-            _burnPokpeg(user, pokpegId);
+            uint ufrogId = this.OwnerUfrog(user, lastIdx).id;
+            _burnUfrog(user, ufrogId);
         }
     }
 
-    function _movePokpegs(
+    function _moveUfrogs(
         address from,
         address to,
         uint256 qty
-    ) internal canReceivePokpegs(to) {
+    ) internal canReceiveUfrogs(to) {
         for (uint256 i = 0; i < qty; i++) {
-            uint count = this.OwnerPokpegsCount(from);
+            uint count = this.OwnerUfrogsCount(from);
             if (count == 0) break; // nothing to move
             uint lastIdx = count - 1;
-            uint pokpegId = this.OwnerPokpeg(from, lastIdx).id;
-            _transferPokpeg(from, to, pokpegId);
+            uint ufrogId = this.OwnerUfrog(from, lastIdx).id;
+            _transferUfrog(from, to, ufrogId);
         }
     }
 
-    function _canReceivePokpegs(address addr) internal view returns (bool) {
+    function _canReceiveUfrogs(address addr) internal view returns (bool) {
         return addr != pool && addr != address(0);
     }
 
-    function _afterPokpegTransferred(
+    function _afterUfrogTransferred(
         address from,
         address to,
-        uint pokpegId
+        uint ufrogId
     ) internal override {
-        _transfer(from, to, UNIT_PER_POKPEG);
+        _transfer(from, to, UNIT_PER_UFROG);
     }
 
-    function _afterPokpegsListTransferred(
+    function _afterUfrogsListTransferred(
         address from,
         address to,
-        uint[] calldata pokpegIds
+        uint[] calldata ufrogIds
     ) internal override {
-        _transfer(from, to, UNIT_PER_POKPEG * pokpegIds.length);
+        _transfer(from, to, UNIT_PER_UFROG * ufrogIds.length);
     }
 }
